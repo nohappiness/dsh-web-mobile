@@ -715,6 +715,40 @@ export const LAYOUT_CSS = `/* ---------- mobile-only layout (narrow viewport AND
   [data-phase] [class*="_card"]:has(textarea, [data-composer-input]) [class*="_row"]:has([class*="_trailing"]):has([class*="_primary"] ~ [class*="_primary"]) > [class*="_trailing"] > [class*="_primary"]:has(~ [class*="_primary"]) {
     margin-right: 8px;
   }
+  /* --- 按钮行折行（2026-11-26 报障）---
+     症状：「不管有多少按钮/胶囊都挤在一行，导致输入确认的按钮在手机上都无法点击了」。
+     宿主 0.2.3-alpha.2 的 .row 本来就允许折行（InputBar.module.css：.row 是
+     flex-wrap: wrap、.trailing 是 flex: none + margin-left: auto，注释写明窄卡片时装不下
+     就把右簇换到下一行，而不是让左边 chip 缩到重叠），本段上面那条规则却把行钉成
+     nowrap、并把 trailing 改成可增长可收缩 —— 于是车道只能互相挤压；压到 min-content
+     以下内容就溢出车道，而 row 是 overflow: visible，发送键被画到卡片外面：看得见、点不到。
+     没有直接把 nowrap 改成 wrap：宿主的折行按各车道的 max-content 判定，比实际需要的更
+     激进（默认 chip 集在 390px 上就可能多折出一行 34px；店主对这条行的高度极敏感，
+     2026-09-23 与 2026-10-20 的三轮调整都在这条行上）。所以开关交给
+     effects/composer-row-wrap.ts 实测 —— 真装不下才在输入卡上打
+     data-mobile-nav="composer-row-wrap"，这里只认标记。没有标记时这一行的每一条规则都与
+     3.3.6 逐字节一致。
+     标记落地三件事：
+       ① 行允许折行 + 4px 行距（与 hero 工作树行同档）；
+       ② trailing 回到宿主的 flex: none 语义：不吸余量、自带 margin-left: auto —— 换行后
+          整簇仍贴右，不会摊成「模型条在左、发送键在右」；
+       ③ trailing 自己也能折：chip 多到一整行都放不下时，簇内部再分一行，而不是又开始
+          互相挤压。
+     兜底：横屏键盘压矮（issue #245 的 tight 标记）时强制不折，见「键盘压矮的横屏」段。 */
+  [data-phase] [data-composer-card][data-mobile-nav="composer-row-wrap"] [class*="_row"]:has([class*="_trailing"]) {
+    flex-wrap: wrap !important;
+    row-gap: 4px !important;
+  }
+  [data-phase] [data-composer-card][data-mobile-nav="composer-row-wrap"] [class*="_row"]:has([class*="_trailing"]) > [class*="_trailing"] {
+    /* 宿主 .trailing 的 flex: none 被上面那条规则改成了 1 1 auto；折行时必须回到
+       「不吃余量、自带 margin-left: auto」的语义，否则第二行会被整簇撑满并摊开。
+       贴右靠宿主自己的 margin-left: auto，不另写车道级 justify-content: flex-end ——
+       那条在本仓是**内容门**（模型胶囊 / 双主键）专用的修补，用状态标记去开会把
+       「车道右贴」的判据搅浑（tests/third-party-model-seat.test.ts 明确钉住）。 */
+    flex: 0 1 auto !important;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
   [data-phase] [class*="_card"]:has(textarea, [data-composer-input]) [class*="_row"]:has([class*="_trailing"]) > :first-child {
     flex: 0 1 auto;
     min-width: 0;
@@ -2062,6 +2096,12 @@ export const LAYOUT_CSS = `/* ---------- mobile-only layout (narrow viewport AND
   @media (orientation: landscape) {
     [data-mobile-nav="frame"][data-mobile-nav-composer-tight] [class*="_composerSeat"] [data-composer-dock] {
       display: none !important;
+    }
+    /* 同一条 tight 判据的另一半：按钮行不许折。可见带只剩 110-160px 时，折出来的第二行
+       会把编辑行顶进不透明顶栏 ——「发送键点不到」是旧病，「输入框看不见」更糟。
+       规则本体见「按钮行折行（2026-11-26 报障）」段。 */
+    [data-mobile-nav="frame"][data-mobile-nav-composer-tight] [data-phase] [data-composer-card][data-mobile-nav="composer-row-wrap"] [class*="_row"]:has([class*="_trailing"]) {
+      flex-wrap: nowrap !important;
     }
   }
   /* stats 行左端「N 轮」被裁且不可达（用户真机两帧 + headless 390 复现）：

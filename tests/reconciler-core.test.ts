@@ -347,6 +347,10 @@ const EXPECTED_SCOPES: Record<string, string[]> = {
   // 2026-11-21：会话内四键（issue #299）。宿主的会话子树重建会换掉滚动区节点，
   // 树键负责幂等重挂；按钮的可用状态只在滚动/落位时算，故不吃属性键。
   'chat-jump': ['*'],
+  // 2026-11-26：输入卡按钮行的折行开关。树键负责「chip 增删/替换 → 重判」；纯几何变化
+  // （旋屏、软键盘、卡片变宽）由自己的 ResizeObserver 驱动，故不吃属性键。注意本任务
+  // 的 ensure 先比形状签名再量，树键很密（流式每批 mutation 都来）也不会白读布局。
+  'composer-row-wrap': ['*'],
 }
 
 const sorted = (list: string[]): string[] => [...list].sort()

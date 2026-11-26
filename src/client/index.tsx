@@ -14,6 +14,7 @@ import { installSessionMenuDelete } from './effects/session-menu.ts'
 import { installComposerKeyboardGuard } from './effects/composer-keyboard-guard.ts'
 import { installComposerKeyboardLift } from './effects/composer-keyboard-lift.ts'
 import { installComposerClearance } from './effects/composer-clearance.ts'
+import { installComposerRowWrap } from './effects/composer-row-wrap.ts'
 import { installDocumentScrollLock } from './effects/document-scroll-lock.ts'
 import { installQuestionFullscreen } from './effects/question-fullscreen.ts'
 import { installChatJump } from './effects/chat-jump.ts'
@@ -243,6 +244,11 @@ export function apply(ctx: ClientContext): void {
   // box is covered until the page reloads. Measure the band and let the CSS
   // outrank the header while it is covered.
   installComposerClearance(ctx)
+  // Composer control row (owner report 2026-11-26): with enough buttons/chips on a
+  // phone the row is pinned to one line, so the send key is squeezed out of the card
+  // and cannot be tapped. Measure the lanes and only wrap when they really do not fit
+  // (a plain flex-wrap would fire earlier than needed and grow the row on every phone).
+  installComposerRowWrap(ctx)
   installDocumentScrollLock(ctx)
   // Ask-question card (owner report 2026-10-25): a manual expand/collapse control
   // in the card header turns the answer area into the whole visible band

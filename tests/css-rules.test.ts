@@ -702,3 +702,37 @@ test('the frame prefers the app-provided safe-area inset over env()', () => {
   assert.ok(block !== undefined)
   assert.match(block.body, /padding-top: var\(--dsha-safe-area-inset-top, env\(safe-area-inset-top, 0px\)\) !important/)
 })
+
+// 2026-11-26 报障：「不管有多少按钮/胶囊都挤在一行，导致输入确认的按钮在手机上都无法点击了」。
+// 开关由 effects/composer-row-wrap.ts 实测后打在输入卡上，CSS 只认标记；没标记时这一行
+// 必须还是 3.3.6 的单行形态（否则默认 chip 集在 390px 上就会提前折出一行）。
+test('the composer row wraps only under the measured marker (2026-11-26)', () => {
+  const blocks = findRuleBlocks(LAYOUT_CSS)
+  const row = (selector) => blocks.find((block) => block.selector === selector)
+
+  // 基准：没有标记时仍然是 nowrap（这一条是格式塔的另一半，删了就等于无条件折行）。
+  const base = row('[data-phase] [class*="_card"]:has(textarea, [data-composer-input]) [class*="_row"]:has([class*="_trailing"])')
+  assert.ok(base !== undefined, 'composer row base rule is gone')
+  assert.match(base.body, /flex-wrap:\s*nowrap/)
+
+  const marked = '[data-phase] [data-composer-card][data-mobile-nav="composer-row-wrap"] [class*="_row"]:has([class*="_trailing"])'
+  const wrap = row(marked)
+  assert.ok(wrap !== undefined, 'marker-gated wrap rule is gone')
+  assert.match(wrap.body, /flex-wrap:\s*wrap !important/, '折行必须是 important：基准那条 nowrap 在它之前')
+  assert.match(wrap.body, /row-gap:\s*4px !important/, '折行后要有行距')
+
+  // 车道：回到宿主的 flex: none 语义（不吃余量、自带 margin-left: auto），并允许簇内再折。
+  const lane = row(marked + ' > [class*="_trailing"]')
+  assert.ok(lane !== undefined, 'trailing lane rule under the marker is gone')
+  assert.match(lane.body, /flex:\s*0 1 auto !important/, 'trailing 不能再增长：否则第二行会被整簇撑满并摊开')
+  assert.match(lane.body, /flex-wrap:\s*wrap/, 'chip 多到一整行放不下时，簇内部要能再折')
+  // 贴右靠宿主 .trailing 自带的 margin-left: auto；这里**不许**再写车道级
+  // justify-content —— 本仓的车道 flex-end 一律带内容门（模型胶囊 / 双主键），
+  // 用状态标记去开会把那条判据搅浑（tests/third-party-model-seat.test.ts 钉住）。
+  assert.doesNotMatch(lane.body, /justify-content/)
+
+  // 横屏键盘压矮（issue #245）时不许折：那个可见带只剩 110-160px。
+  const guard = blocks.find((block) => block.selector.startsWith('[data-mobile-nav="frame"][data-mobile-nav-composer-tight]') && block.selector.includes('composer-row-wrap'))
+  assert.ok(guard !== undefined, 'tight-landscape guard is gone')
+  assert.match(guard.body, /flex-wrap:\s*nowrap !important/)
+})

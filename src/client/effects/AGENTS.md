@@ -83,6 +83,7 @@ effect；`components/` 只用 `platform/` + `core/`。`tests/architecture.test.t
 - `composer-clearance.ts` — 键盘压矮的横屏（issue #245）：量「可见带 / 顶栏底 / 座位高」，座位被
   插件的 top-z 顶栏盖住时给 frame 打 `data-mobile-nav-composer-tight`，CSS 让座位压过顶栏并收起
   dock 行。纯核 `core/composer-clearance.ts`；不是键盘抬升（座位本来就贴底，被盖的是它的上半截）。
+- `composer-row-wrap.ts` — 输入卡按钮行的折行开关（2026-11-26 报障「按钮/胶囊全挤一行，发送键点不到」）：量两条车道的内容需求，真装不下才在 `[data-composer-card]` 上打 `data-mobile-nav="composer-row-wrap"`，CSS 只认标记折行（没标记时与 3.3.6 逐字节一致）。判据在 `core/composer-row-wrap.ts`（纯核，与折行状态无关 ⇒ 不振荡）；结构变化先比形状签名再量、纯几何变化走 ResizeObserver，流式期间不读布局。
 - `question-fullscreen.ts` — 提问卡（ask_user_question）的手动全屏回答（2026-10-25 owner 三报障的
   ②「键盘弹起后打字看不见字」）：往卡头 `Mbwy4a_headerActions` 注入
   `data-mobile-nav="question-expand"`，点击在 frame 上切 `data-mobile-nav-question-full`；CSS 用
